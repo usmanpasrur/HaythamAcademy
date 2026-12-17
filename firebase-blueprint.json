@@ -1,0 +1,220 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Matiks player profile, ratings, XP, coins, and streak progression.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "username": { "type": "string", "description": "Unique-style handle chosen during onboarding." },
+        "displayName": { "type": "string", "description": "Display name shown in profile and duels." },
+        "avatarIndex": { "type": "integer", "description": "Selected geometric avatar index (0-5)." },
+        "mathElo": { "type": "integer", "description": "ELO rating for Math duels." },
+        "memoryElo": { "type": "integer", "description": "ELO rating for Memory duels." },
+        "puzzleElo": { "type": "integer", "description": "ELO rating for Puzzle and Physics duels." },
+        "strategyElo": { "type": "integer", "description": "ELO rating for Strategy duels." },
+        "totalXp": { "type": "integer", "description": "Total accumulated experience points." },
+        "piCoins": { "type": "integer", "description": "Earned Pi-Coin balance." },
+        "currentStreak": { "type": "integer", "description": "Current win or daily streak count." },
+        "maxStreak": { "type": "integer", "description": "Best recorded streak." },
+        "totalDuels": { "type": "integer", "description": "Total completed matches." },
+        "totalWins": { "type": "integer", "description": "Total matches won." },
+        "dailySolvedCount": { "type": "integer", "description": "Daily challenge problems solved today (0-7)." },
+        "lastDailyDate": { "type": "string", "description": "ISO date string for last daily challenge progress." },
+        "acceptedTerms": { "type": "boolean", "description": "Whether player accepted Terms and Privacy Policy." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on profile creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on profile update." }
+      },
+      "required": [
+        "userId",
+        "username",
+        "displayName",
+        "avatarIndex",
+        "mathElo",
+        "memoryElo",
+        "puzzleElo",
+        "strategyElo",
+        "totalXp",
+        "piCoins",
+        "currentStreak",
+        "maxStreak",
+        "totalDuels",
+        "totalWins",
+        "dailySolvedCount",
+        "lastDailyDate",
+        "acceptedTerms",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed duel or daily challenge record owned by a player.",
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "description": "Game mode identifier (e.g., SPRINT, MIND_SNAP, GRAVITY_BALANCE)." },
+        "category": { "type": "string", "description": "Category (MATH, MEMORY, PUZZLE, STRATEGY)." },
+        "playerScore": { "type": "integer", "description": "Player final score." },
+        "opponentScore": { "type": "integer", "description": "Opponent final score." },
+        "opponentName": { "type": "string", "description": "Opponent display handle." },
+        "eloBefore": { "type": "integer", "description": "Category ELO before match." },
+        "eloAfter": { "type": "integer", "description": "Category ELO after match." },
+        "xpEarned": { "type": "integer", "description": "XP awarded for match." },
+        "coinsEarned": { "type": "integer", "description": "Pi-Coins awarded for match." },
+        "won": { "type": "boolean", "description": "True if player won." },
+        "accuracyPercent": { "type": "integer", "description": "Answer accuracy percentage (0-100)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": [
+        "mode",
+        "category",
+        "playerScore",
+        "opponentScore",
+        "opponentName",
+        "eloBefore",
+        "eloAfter",
+        "xpEarned",
+        "coinsEarned",
+        "won",
+        "accuracyPercent",
+        "createdAt"
+      ]
+    },
+    "QuestProgress": {
+      "title": "QuestProgress",
+      "description": "Daily quest progress item tracked per player.",
+      "type": "object",
+      "properties": {
+        "questKey": { "type": "string", "description": "Quest template key." },
+        "title": { "type": "string", "description": "Quest title." },
+        "category": { "type": "string", "description": "Target category." },
+        "progress": { "type": "integer", "description": "Current progress count." },
+        "target": { "type": "integer", "description": "Target completion count." },
+        "rewardCoins": { "type": "integer", "description": "Pi-Coins reward." },
+        "rewardXp": { "type": "integer", "description": "XP reward." },
+        "claimed": { "type": "boolean", "description": "Whether reward was claimed." },
+        "dateKey": { "type": "string", "description": "ISO date key for daily reset." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "questKey",
+        "title",
+        "category",
+        "progress",
+        "target",
+        "rewardCoins",
+        "rewardXp",
+        "claimed",
+        "dateKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomBoard": {
+      "title": "CustomBoard",
+      "description": "Global or custom player-created leaderboard room.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Creator UID." },
+        "name": { "type": "string", "description": "Leaderboard room name." },
+        "inviteCode": { "type": "string", "description": "Join invite code." },
+        "category": { "type": "string", "description": "Scoring category filter." },
+        "publicBoard": { "type": "boolean", "description": "Whether board is globally visible." },
+        "memberUids": { "type": "string", "description": "Bounded array of member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "inviteCode",
+        "category",
+        "publicBoard",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Publicly shared non-PII ranking entry inside a leaderboard.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Player UID." },
+        "username": { "type": "string", "description": "Player handle." },
+        "avatarIndex": { "type": "integer", "description": "Player avatar index." },
+        "mathElo": { "type": "integer", "description": "Math ELO." },
+        "memoryElo": { "type": "integer", "description": "Memory ELO." },
+        "puzzleElo": { "type": "integer", "description": "Puzzle ELO." },
+        "strategyElo": { "type": "integer", "description": "Strategy ELO." },
+        "totalXp": { "type": "integer", "description": "Total XP." },
+        "totalWins": { "type": "integer", "description": "Total wins." },
+        "publicBoard": { "type": "boolean", "description": "Denormalized public flag." },
+        "boardMemberUids": { "type": "string", "description": "Denormalized board member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "username",
+        "avatarIndex",
+        "mathElo",
+        "memoryElo",
+        "puzzleElo",
+        "strategyElo",
+        "totalXp",
+        "totalWins",
+        "publicBoard",
+        "boardMemberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BoardInvite": {
+      "title": "BoardInvite",
+      "description": "Direct lookup invite code pointer for private custom leaderboards.",
+      "type": "object",
+      "properties": {
+        "boardId": { "type": "string", "description": "Target custom board document ID." },
+        "ownerId": { "type": "string", "description": "Board creator UID." },
+        "boardName": { "type": "string", "description": "Board display name." },
+        "category": { "type": "string", "description": "Board category." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": [
+        "boardId",
+        "ownerId",
+        "boardName",
+        "category",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only player profile and progression stats."
+    },
+    "/users/{userId}/match_history/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Owner-only duel and daily challenge history."
+    },
+    "/users/{userId}/quests/{questId}": {
+      "schema": { "$ref": "#/entities/QuestProgress" },
+      "description": "Owner-only daily quest progression."
+    },
+    "/custom_boards/{boardId}": {
+      "schema": { "$ref": "#/entities/CustomBoard" },
+      "description": "Global and private custom leaderboard rooms."
+    },
+    "/custom_boards/{boardId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Player ranking entries within a leaderboard room."
+    },
+    "/board_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/BoardInvite" },
+      "description": "Exact-ID invite lookup records for joining custom leaderboards."
+    }
+  }
+}

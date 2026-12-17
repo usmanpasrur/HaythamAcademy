@@ -1,0 +1,379 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['MATH', 'MEMORY', 'PUZZLE', 'STRATEGY'];
+    }
+
+    function isValidBoardCategory(cat) {
+      return cat in ['OVERALL', 'MATH', 'MEMORY', 'PUZZLE', 'STRATEGY'];
+    }
+
+    // 1. User Profile Validation
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 24 &&
+             data.username.matches('^[a-zA-Z0-9_]+$') &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.avatarIndex is int && data.avatarIndex >= 0 && data.avatarIndex <= 5 &&
+             data.mathElo is int && data.mathElo >= 100 && data.mathElo <= 5000 &&
+             data.memoryElo is int && data.memoryElo >= 100 && data.memoryElo <= 5000 &&
+             data.puzzleElo is int && data.puzzleElo >= 100 && data.puzzleElo <= 5000 &&
+             data.strategyElo is int && data.strategyElo >= 100 && data.strategyElo <= 5000 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 100000000 &&
+             data.piCoins is int && data.piCoins >= 0 && data.piCoins <= 100000000 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000 &&
+             data.maxStreak is int && data.maxStreak >= 0 && data.maxStreak <= 10000 &&
+             data.totalDuels is int && data.totalDuels >= 0 && data.totalDuels <= 1000000 &&
+             data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 1000000 &&
+             data.dailySolvedCount is int && data.dailySolvedCount >= 0 && data.dailySolvedCount <= 7 &&
+             data.lastDailyDate is string && data.lastDailyDate.size() <= 20 &&
+             data.acceptedTerms is bool && data.acceptedTerms == true &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'username', 'displayName', 'avatarIndex',
+                         'mathElo', 'memoryElo', 'puzzleElo', 'strategyElo',
+                         'totalXp', 'piCoins', 'currentStreak', 'maxStreak',
+                         'totalDuels', 'totalWins', 'dailySolvedCount',
+                         'lastDailyDate', 'acceptedTerms', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'username', 'displayName', 'avatarIndex',
+                         'mathElo', 'memoryElo', 'puzzleElo', 'strategyElo',
+                         'totalXp', 'piCoins', 'currentStreak', 'maxStreak',
+                         'totalDuels', 'totalWins', 'dailySolvedCount',
+                         'lastDailyDate', 'acceptedTerms', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'username', 'displayName', 'avatarIndex',
+                         'mathElo', 'memoryElo', 'puzzleElo', 'strategyElo',
+                         'totalXp', 'piCoins', 'currentStreak', 'maxStreak',
+                         'totalDuels', 'totalWins', 'dailySolvedCount',
+                         'lastDailyDate', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // 2. User Match History Subcollection
+      function isValidMatchRecord(data) {
+        return data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 32 &&
+               data.mode in [
+                 'SPRINT', 'ABILITY', 'FASTEST_FINGERS', 'FLASH_ANZAN',
+                 'MIND_SNAP', 'KEN_KEN', 'GRAVITY_BALANCE', 'OPERATOR_BLITZ',
+                 'DAILY_CHALLENGE'
+               ] &&
+               data.category is string && isValidCategory(data.category) &&
+               data.playerScore is int && data.playerScore >= 0 && data.playerScore <= 100000 &&
+               data.opponentScore is int && data.opponentScore >= 0 && data.opponentScore <= 100000 &&
+               data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 40 &&
+               data.eloBefore is int && data.eloBefore >= 100 && data.eloBefore <= 5000 &&
+               data.eloAfter is int && data.eloAfter >= 100 && data.eloAfter <= 5000 &&
+               data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 10000 &&
+               data.coinsEarned is int && data.coinsEarned >= 0 && data.coinsEarned <= 10000 &&
+               data.won is bool &&
+               data.accuracyPercent is int && data.accuracyPercent >= 0 && data.accuracyPercent <= 100 &&
+               isValidTimestamp(data.createdAt);
+      }
+
+      match /match_history/{matchId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(matchId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll([
+                           'mode', 'category', 'playerScore', 'opponentScore',
+                           'opponentName', 'eloBefore', 'eloAfter', 'xpEarned',
+                           'coinsEarned', 'won', 'accuracyPercent', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'mode', 'category', 'playerScore', 'opponentScore',
+                           'opponentName', 'eloBefore', 'eloAfter', 'xpEarned',
+                           'coinsEarned', 'won', 'accuracyPercent', 'createdAt'
+                         ]) &&
+                         isValidMatchRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(matchId) && request.auth.uid == userId;
+      }
+
+      // 3. Daily Quests Subcollection
+      function isValidQuestProgress(data) {
+        return data.questKey is string && data.questKey.size() >= 1 && data.questKey.size() <= 40 &&
+               data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+               data.category is string && data.category in ['MATH', 'MEMORY', 'PUZZLE', 'STRATEGY', 'ANY'] &&
+               data.progress is int && data.progress >= 0 && data.progress <= 1000 &&
+               data.target is int && data.target >= 1 && data.target <= 1000 &&
+               data.rewardCoins is int && data.rewardCoins >= 0 && data.rewardCoins <= 5000 &&
+               data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 5000 &&
+               data.claimed is bool &&
+               data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20 &&
+               isValidTimestamp(data.createdAt) &&
+               isValidTimestamp(data.updatedAt);
+      }
+
+      match /quests/{questId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(questId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll([
+                           'questKey', 'title', 'category', 'progress', 'target',
+                           'rewardCoins', 'rewardXp', 'claimed', 'dateKey',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'questKey', 'title', 'category', 'progress', 'target',
+                           'rewardCoins', 'rewardXp', 'claimed', 'dateKey',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidQuestProgress(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(questId) &&
+                         request.auth.uid == userId &&
+                         isValidQuestProgress(incoming()) &&
+                         incoming().questKey == existing().questKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'progress', 'claimed', 'dateKey', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(questId) && request.auth.uid == userId;
+      }
+    }
+
+    // 4. Global & Custom Leaderboards
+    function isValidCustomBoard(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 40 &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 16 &&
+             data.inviteCode.matches('^[A-Z0-9\\-]+$') &&
+             data.category is string && isValidBoardCategory(data.category) &&
+             data.publicBoard is bool &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
+             data.memberUids[0] is string &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 24 &&
+             data.avatarIndex is int && data.avatarIndex >= 0 && data.avatarIndex <= 5 &&
+             data.mathElo is int && data.mathElo >= 100 && data.mathElo <= 5000 &&
+             data.memoryElo is int && data.memoryElo >= 100 && data.memoryElo <= 5000 &&
+             data.puzzleElo is int && data.puzzleElo >= 100 && data.puzzleElo <= 5000 &&
+             data.strategyElo is int && data.strategyElo >= 100 && data.strategyElo <= 5000 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 100000000 &&
+             data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 1000000 &&
+             data.publicBoard is bool &&
+             data.boardMemberUids is list && data.boardMemberUids.size() >= 1 && data.boardMemberUids.size() <= 50 &&
+             data.boardMemberUids[0] is string &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /custom_boards/{boardId} {
+      allow get: if isSignedIn() &&
+                    isValidId(boardId) &&
+                    (
+                      (resource == null && boardId == 'global_arena') ||
+                      (resource != null && (request.auth.uid in existing().memberUids || existing().publicBoard == true))
+                    );
+
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in resource.data.memberUids || resource.data.publicBoard == true);
+
+      allow create: if isSignedIn() &&
+                       isValidId(boardId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'name', 'inviteCode', 'category',
+                         'publicBoard', 'memberUids', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'name', 'inviteCode', 'category',
+                         'publicBoard', 'memberUids', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCustomBoard(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(boardId) &&
+                       isValidCustomBoard(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().publicBoard == existing().publicBoard && (
+                         // Action: Owner edits board metadata
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'updatedAt'])
+                         ) ||
+                         // Action: Member joins board with matching inviteCode
+                         (
+                           incoming().inviteCode == existing().inviteCode &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() <= existing().memberUids.size() + 1 &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(boardId) &&
+                       existing().ownerId == request.auth.uid &&
+                       existing().publicBoard == false;
+
+      // Leaderboard entries subcollection
+      match /entries/{entryId} {
+        allow get: if isSignedIn() &&
+                      isValidId(boardId) &&
+                      isValidId(entryId) &&
+                      (
+                        entryId == request.auth.uid ||
+                        (resource != null && (
+                          existing().publicBoard == true ||
+                          request.auth.uid in existing().boardMemberUids
+                        )) ||
+                        request.auth.uid in get(/databases/$(database)/documents/custom_boards/$(boardId)).data.memberUids
+                      );
+
+        allow list: if isSignedIn() &&
+                       (
+                         resource.data.publicBoard == true ||
+                         request.auth.uid in resource.data.boardMemberUids
+                       );
+
+        allow create: if isSignedIn() &&
+                         isValidId(boardId) &&
+                         isValidId(entryId) &&
+                         entryId == request.auth.uid &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'username', 'avatarIndex',
+                           'mathElo', 'memoryElo', 'puzzleElo', 'strategyElo',
+                           'totalXp', 'totalWins', 'publicBoard', 'boardMemberUids',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'username', 'avatarIndex',
+                           'mathElo', 'memoryElo', 'puzzleElo', 'strategyElo',
+                           'totalXp', 'totalWins', 'publicBoard', 'boardMemberUids',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLeaderboardEntry(incoming()) &&
+                         exists(/databases/$(database)/documents/custom_boards/$(boardId)) &&
+                         (
+                           get(/databases/$(database)/documents/custom_boards/$(boardId)).data.publicBoard == true ||
+                           request.auth.uid in get(/databases/$(database)/documents/custom_boards/$(boardId)).data.memberUids
+                         ) &&
+                         incoming().publicBoard == get(/databases/$(database)/documents/custom_boards/$(boardId)).data.publicBoard;
+
+        allow update: if isSignedIn() &&
+                         isValidId(boardId) &&
+                         isValidId(entryId) &&
+                         isValidLeaderboardEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().publicBoard == existing().publicBoard && (
+                           // Action: Player updates own stats on board
+                           (
+                             entryId == request.auth.uid &&
+                             existing().userId == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'username', 'avatarIndex',
+                               'mathElo', 'memoryElo', 'puzzleElo', 'strategyElo',
+                               'totalXp', 'totalWins', 'boardMemberUids', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action: Newly joined board member syncs boardMemberUids onto existing entry
+                           (
+                             request.auth.uid in get(/databases/$(database)/documents/custom_boards/$(boardId)).data.memberUids &&
+                             incoming().boardMemberUids.hasAll(existing().boardMemberUids) &&
+                             request.auth.uid in incoming().boardMemberUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['boardMemberUids', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(boardId) &&
+                         isValidId(entryId) &&
+                         entryId == request.auth.uid &&
+                         existing().userId == request.auth.uid;
+      }
+    }
+
+    // 5. Invite Code Direct Lookup (no listing allowed)
+    function isValidBoardInvite(data) {
+      return data.boardId is string && isValidId(data.boardId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.boardName is string && data.boardName.size() >= 2 && data.boardName.size() <= 40 &&
+             data.category is string && isValidBoardCategory(data.category) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /board_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['boardId', 'ownerId', 'boardName', 'category', 'createdAt']) &&
+                       incoming().keys().hasOnly(['boardId', 'ownerId', 'boardName', 'category', 'createdAt']) &&
+                       isValidBoardInvite(incoming()) &&
+                       exists(/databases/$(database)/documents/custom_boards/$(incoming().boardId)) &&
+                       get(/databases/$(database)/documents/custom_boards/$(incoming().boardId)).data.ownerId == request.auth.uid;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

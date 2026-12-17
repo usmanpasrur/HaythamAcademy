@@ -1,0 +1,6 @@
+{
+  "name": "Matiks",
+  "description": "Fast-paced math, logic, memory, and physics puzzle duels with daily challenges, progress tracking, and live leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
